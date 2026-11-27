@@ -1,0 +1,224 @@
+<div class="stage">
+  <app-scene [kind]="kind()" [phase]="view()?.phase ?? 'day'" [frac]="view()?.frac ?? 0.5" />
+
+  <header class="top overlay">
+    <div class="brand">
+      <span class="logo">{{ lang() === 'ar' ? 'جوّ' : 'Jaww' }}</span>
+      <small dir="ltr">JAWW · ATMOSPHERE</small>
+    </div>
+    <div class="tools">
+      <button type="button" class="searchbtn" (click)="toggleSearchPanel()" [attr.aria-expanded]="searchOpen()"><app-icon name="search" [size]="15" /> {{ t().search }}</button>
+      <div class="seg" role="group" [attr.aria-label]="t().unit">
+        <button type="button" [class.on]="unit() === 'C'" [attr.aria-pressed]="unit() === 'C'" (click)="unit.set('C')">°C</button>
+        <button type="button" [class.on]="unit() === 'F'" [attr.aria-pressed]="unit() === 'F'" (click)="unit.set('F')">°F</button>
+      </div>
+      <div class="seg" role="group" [attr.aria-label]="t().lang">
+        <button type="button" [class.on]="lang() === 'ar'" [attr.aria-pressed]="lang() === 'ar'" (click)="lang.set('ar')">عربي</button>
+        <button type="button" [class.on]="lang() === 'en'" [attr.aria-pressed]="lang() === 'en'" (click)="lang.set('en')">EN</button>
+      </div>
+    </div>
+  </header>
+
+  @if (searchOpen()) {
+    <div class="searchpanel panel">
+      <form class="search" (ngSubmit)="doSearch()">
+        <input name="qs" [ngModel]="q()" (ngModelChange)="q.set($event)" [placeholder]="t().search" [attr.aria-label]="t().search" />
+        <button class="act" [disabled]="busy() || !q().trim()">@if (busy()) { {{ t().searching }} } @else { <app-icon name="search" /> }</button>
+        <button class="act" type="button" (click)="locate()"><app-icon name="pin" /> {{ t().locate }}</button>
+      </form>
+      @if (msg()) { <p class="msg" role="alert">{{ msg() }}</p> }
+      @if (results()?.length) {
+        <ul class="results">
+          @for (r of results(); track key(r) + r.name) {
+            <li><button type="button" (click)="pick(r)"><span>{{ r.name }}<small>{{ r.admin ? r.admin + ' · ' : '' }}{{ r.country }}</small></span><app-icon name="pin" [size]="14" /></button></li>
+          }
+        </ul>
+      }
+      <div class="chips" [attr.aria-label]="t().saved">
+        @for (s of saved(); track key(s)) {
+          <button type="button" [class.on]="key(s) === key(current())" (click)="pick(s)">
+            @if (cachedKind(s); as k) { <app-icon [name]="k" [size]="15" /> }{{ s.name }}@if (cachedTemp(s)) { <small dir="ltr"> {{ cachedTemp(s) }}</small> }
+          </button>
+        }
+      </div>
+    </div>
+  }
+
+  @if (data(); as d) {
+    @if (view(); as v) {
+      <div class="stage-info">
+        <h2>{{ d.place.name }}<small>{{ d.place.admin ? d.place.admin + ' · ' : '' }}{{ d.place.country }}</small></h2>
+        <p class="localtime"><app-icon name="clock" [size]="14" /> {{ v.isNow ? localTimeLabel(d) : viewFullLabel() }}</p>
+        @if (!v.isNow) { <p class="actualtime">{{ t().actualNow }}: {{ localTimeLabel(d) }}</p> }
+        <div class="temp" dir="ltr"><span>{{ shownTemp() }}</span><em>{{ unit() }}</em></div>
+        <p class="cond"><app-icon [name]="viewIcon()" [size]="22" /> {{ nowLabel() }}</p>
+        @if (v.isNow) { <p class="advice">{{ adviceText() }}</p> }
+        <button class="act savechip" type="button" (click)="toggleSave()"><app-icon name="star" [fill]="isSaved()" /> {{ isSaved() ? t().unsave : t().save }}</button>
+      </div>
+
+      <div class="stage-bottom">
+        <div class="when">
+          @if (demo) { <b class="fc demochip">{{ t().demoBadge }}</b> }
+          @if (v.isNow) {
+            <b class="live">{{ t().live }}</b>
+          } @else {
+            <b class="fc">{{ t().forecastAt }} · {{ viewDayLabel() }}</b>
+            <button type="button" class="minibtn" (click)="backToNow()">{{ t().backNow }}</button>
+          }
+        </div>
+        <input class="scrub" dir="ltr" type="range" min="0" [max]="d.hourly.length - 1" step="1" [ngModel]="selIdx()" (ngModelChange)="scrub(+$event)" [attr.aria-label]="t().scrub" />
+        <div class="sticks" dir="ltr">
+          @for (h of d.hourly; track h.time; let i = $index) {
+            <button type="button" class="stick" [class.on]="i === selIdx()" (click)="scrub(i)">
+              <app-icon [name]="iconFor(h.code, h.day)" [size]="13" />
+              @if (i === 0) { <i>{{ t().now }}</i> } @else if (i % 3 === 0) { <i>{{ fmtH(h.time) }}</i> }
+              <b>{{ i === 0 ? fmt(d.current.temp) : fmt(h.temp) }}</b>
+            </button>
+          }
+        </div>
+        <button type="button" class="more" (click)="scrollDetails()">{{ t().details }} ↓</button>
+      </div>
+    }
+  } @else {
+    <div class="stage-info">
+      @if (state() === 'loading') { <p class="cond">{{ t().loading }}</p> }
+      @if (state() === 'error') { <p class="cond">{{ t().failed }} <button type="button" (click)="retry()">{{ t().retry }}</button></p> }
+    </div>
+  }
+</div>
+
+<div class="app" id="details">
+  <form class="search" (ngSubmit)="doSearch()">
+    <input name="q" [ngModel]="q()" (ngModelChange)="q.set($event)" [placeholder]="t().search" [attr.aria-label]="t().search" />
+    <button class="act" [disabled]="busy() || !q().trim()">@if (busy()) { {{ t().searching }} } @else { <app-icon name="search" /> }</button>
+    <button class="act" type="button" (click)="locate()"><app-icon name="pin" /> {{ t().locate }}</button>
+  </form>
+  @if (msg()) { <p class="msg" role="alert">{{ msg() }}</p> }
+  @if (results()?.length) {
+    <ul class="results">
+      @for (r of results(); track key(r) + r.name) {
+        <li><button type="button" (click)="pick(r)"><span>{{ r.name }}<small>{{ r.admin ? r.admin + ' · ' : '' }}{{ r.country }}</small></span><app-icon name="pin" [size]="14" /></button></li>
+      }
+    </ul>
+  }
+
+  <div class="chips" [attr.aria-label]="t().saved">
+    @for (s of saved(); track key(s)) {
+      <button type="button" [class.on]="key(s) === key(current())" (click)="current.set(s)">
+        @if (cachedKind(s); as k) { <app-icon [name]="k" [size]="15" /> }{{ s.name }}@if (cachedTemp(s)) { <small dir="ltr"> {{ cachedTemp(s) }}</small> }
+      </button>
+    }
+  </div>
+  @if (demo) { <p class="demobadge" role="note">{{ t().demoBadge }}</p> }
+
+  @if (state() === 'offline') { <div class="msg" role="status">{{ t().offline }} <button type="button" (click)="retry()">{{ t().retry }}</button></div> }
+
+  @if (data(); as d) {
+    <main>
+      <section class="stats">
+        <div class="panel stat">
+          <small><app-icon name="thermo" [size]="14" /> {{ t().feels }}</small>
+          <b dir="ltr">{{ fmt(d.current.feels) }}</b>
+        </div>
+        <div class="panel stat gauge">
+          <small><app-icon name="drop" [size]="14" /> {{ t().humidity }}</small>
+          <span class="ringwrap">
+            <svg viewBox="0 0 64 64" class="ringsvg" aria-hidden="true">
+              <circle cx="32" cy="32" [attr.r]="humidityRing().r" class="track" />
+              <circle cx="32" cy="32" [attr.r]="humidityRing().r" class="val" [attr.stroke-dasharray]="humidityRing().dash" />
+            </svg>
+            <b dir="ltr">{{ d.current.humidity }}%</b>
+          </span>
+        </div>
+        <div class="panel stat">
+          <small><app-icon name="wind" [size]="14" /> {{ t().wind }}</small>
+          <span class="windrow">
+            <i class="dial" aria-hidden="true"><b [style]="windStyle(d.current.windDir)"></b></i>
+            <b><span dir="ltr">{{ d.current.wind | number:'1.0-0' }} km/h</span> {{ compassOf(d.current.windDir) }}</b>
+          </span>
+        </div>
+        <div class="panel stat">
+          <small><app-icon name="gauge" [size]="14" /> {{ t().pressure }}</small>
+          <b dir="ltr">{{ d.current.pressure | number:'1.0-0' }} hPa</b>
+        </div>
+        <div class="panel stat">
+          <small><app-icon name="cloud" [size]="14" /> {{ t().cloudCover }}</small>
+          <b dir="ltr">{{ d.current.cloud === null ? '—' : d.current.cloud + '%' }}</b>
+        </div>
+        <div class="panel stat">
+          <small><app-icon name="eye" [size]="14" /> {{ t().visibility }}</small>
+          <b dir="ltr">{{ d.current.visibility === null ? '—' : (d.current.visibility | number:'1.0-1') + ' ' + t().km }}</b>
+        </div>
+        <div class="panel stat">
+          <small><app-icon name="sun" [size]="14" /> {{ t().uvMax }}</small>
+          <span class="ringwrap">
+            <svg viewBox="0 0 76 44" class="uvsvg" aria-hidden="true">
+              <path d="M8 40 A30 30 0 0 1 68 40" class="track" />
+              <path d="M8 40 A30 30 0 0 1 68 40" class="val uv" [attr.stroke-dasharray]="uvArc().dash" />
+            </svg>
+            <b dir="ltr">{{ d.daily[0].uv | number:'1.0-0' }}</b>
+          </span>
+        </div>
+        @if (sun(); as s) {
+          <div class="panel stat sunpath">
+            <small><app-icon name="sunrise" [size]="14" /> {{ t().sunrise }} / {{ t().sunset }}</small>
+            <svg viewBox="0 0 150 70" class="sunsvg" aria-hidden="true">
+              <line x1="0" y1="62" x2="150" y2="62" class="horizon" />
+              <path d="M8 62 Q75 -16 142 62" class="track" />
+              @if (d.current.isDay) { <circle [attr.cx]="s.dot.x" [attr.cy]="s.dot.y" r="5" class="val" /> }
+            </svg>
+            <span class="suntimes"><b dir="ltr">{{ hhmm(d.daily[0].sunrise) }}</b><em>{{ t().dayLen }} {{ s.dayLen }}</em><b dir="ltr">{{ hhmm(d.daily[0].sunset) }}</b></span>
+          </div>
+        }
+      </section>
+
+      <section class="panel curve-panel">
+        <h3><app-icon name="clock" [size]="15" /> {{ t().hourly }}</h3>
+        <div class="curve-wrap" dir="ltr">
+          @if (curve(); as cv) {
+            <svg [attr.viewBox]="'0 0 ' + cv.W + ' ' + cv.H" class="curve" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="tgrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" class="gs1" /><stop offset="1" class="gs2" />
+                </linearGradient>
+              </defs>
+              <path class="area" [attr.d]="cv.area" fill="url(#tgrad)" />
+              <path class="line" [attr.d]="cv.line" />
+              @for (p of cv.pts; track p.time) {
+                @if (p.pop >= 20) { <rect [attr.x]="p.x - 2" [attr.y]="cv.H - 6 - p.pop * 0.28" width="4" [attr.height]="p.pop * 0.28" rx="2" class="pop" /> }
+                <circle [attr.cx]="p.x" [attr.cy]="p.y" [attr.r]="p.i === 0 ? 4.5 : 2.5" [class.now]="p.i === 0" class="dot" (click)="scrub(p.i)" />
+              }
+            </svg>
+            <div class="ticks" [style.width.px]="cv.W">
+              @for (p of cv.pts; track p.time) {
+                <span [class.now]="p.i === 0"><b dir="ltr">{{ fmt(p.temp) }}</b>@if (p.i === 0) { <i>{{ t().now }}</i> } @else if (p.i % 3 === 0) { <i>{{ hhmm(p.time) }}</i> }</span>
+              }
+            </div>
+          }
+        </div>
+      </section>
+
+      <section class="panel days-panel">
+        <h3><app-icon name="sun" [size]="15" /> {{ t().daily }}</h3>
+        <ul class="days">
+          @for (day of d.daily; track day.date; let i = $index) {
+            <li>
+              <span class="dow">{{ i === 0 ? t().today : weekday(day.date) }}</span>
+              <b class="dic"><app-icon [name]="iconFor(day.code, true)" [size]="20" /></b>
+              <small dir="ltr">{{ fmt(day.min) }}</small>
+              <div class="range"><i [style]="barStyle(day.min, day.max)"></i></div>
+              <strong dir="ltr">{{ fmt(day.max) }}</strong>
+              <small class="duv" dir="ltr">UV {{ day.uv | number:'1.0-0' }}</small>
+            </li>
+          }
+        </ul>
+      </section>
+
+      <p class="foot">
+        <b [class]="state() === 'ok' ? 'live' : 'cached'">{{ state() === 'ok' ? t().live : t().cached }}</b>
+        · {{ t().fetched }} {{ fetchedAt(d) }}
+        · <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">{{ t().source }}</a> (CC BY 4.0)
+      </p>
+    </main>
+  }
+</div>

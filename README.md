@@ -1,27 +1,20 @@
-# Client
+# Jaww (جوّ)
 
-This project was generated with [Angular CLI](https://github.com/angular/angular-cli) version 8.3.9.
+تطبيق طقس عربي/إنجليزي: بحث عن أي مدينة، حالة الجو دلوقتي، وتوقعات بالساعة وباليوم.
 
-## Development server
+An Arabic/English weather app: city search, current conditions, and hourly and daily forecasts.
 
-Run `ng serve` for a dev server. Navigate to `http://localhost:4200/`. The app will automatically reload if you change any of the source files.
+- **Live:** https://jaww-weather.web.app
+- **Stack:** Angular 22, Open-Meteo forecast + geocoding APIs (no API key needed), Firebase Hosting
 
-## Code scaffolding
+## Run locally
 
-Run `ng generate component component-name` to generate a new component. You can also use `ng generate directive|pipe|service|class|guard|interface|enum|module`.
+```bash
+npm install
+npm start
+npm test
+```
 
-## Build
+## Source note
 
-Run `ng build` to build the project. The build artifacts will be stored in the `dist/` directory. Use the `--prod` flag for a production build.
-
-## Running unit tests
-
-Run `ng test` to execute the unit tests via [Karma](https://karma-runner.github.io).
-
-## Running end-to-end tests
-
-Run `ng e2e` to execute the end-to-end tests via [Protractor](http://www.protractortest.org/).
-
-## Further help
-
-To get more help on the Angular CLI use `ng help` or go check out the [Angular CLI README](https://github.com/angular/angular-cli/blob/master/README.md).
+This source was reconstructed on 2026-11-25 from the recorded edits of the build session; its production build was verified to match the live site. The original 2019 weather-app front-end remains in the git history. The old companion repo `weather-app-backend` is not used by the current app, which talks to Open-Meteo directly.
